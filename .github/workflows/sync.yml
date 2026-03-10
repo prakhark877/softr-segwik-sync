@@ -1,0 +1,40 @@
+name: Sync Softr to Segwik
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # runs every 5 minutes
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Fetch Softr Records
+        run: |
+          curl -X GET "https://studio-api.softr.io/v1/api/data/YOUR_TABLE_ID" \
+          -H "Authorization: ${{ secrets.SOFTR_API_KEY }}" \
+          -H "Content-Type: application/json" \
+          -o softr.json
+
+      - name: Send Data to Segwik
+        run: |
+          EMAIL=$(jq -r '.items[0].["Student Email"]' softr.json)
+          NAME=$(jq -r '.items[0].["Student Full Name"]' softr.json)
+
+          curl -X POST https://api.segwik.com/api/v2/customer/add \
+          -H "Content-Type: application/json" \
+          -d "{
+          \"lead_from\":\"calendar booking\",
+          \"data_source\":\"Segwik Website\",
+          \"cust_type\":84,
+          \"lead_status\":20,
+          \"business_phone_object\":\"\",
+          \"business_email_object\":{
+            \"email\":\"$EMAIL\",
+            \"type\":\"Business\"
+          },
+          \"firstname\":\"$NAME\",
+          \"lastname\":\"student\"
+          }"
